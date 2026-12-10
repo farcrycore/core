@@ -41,15 +41,18 @@
 		<cfset var stResult = structNew() />
 		<cfset var stSavedObject = structNew() />
 		<cfset var q = queryNew("blah") />
+		<cfset var stObjectName = structNew() />
 		
 		<cfset stResult = super.setData(argumentCollection = "#arguments#") />
 		
 		<cfif stResult.bSuccess>
 			<cfset stSavedObject = getData(objectid="#arguments.stProperties.objectid#") />
 			
+			<cfset stObjectName = application.fc.lib.db.getValueForDBStorage(typename="nested_tree_objects", propertyname="objectname", value=stSavedObject.categoryLabel, dsn=application.dsn) />
+			
 			<cfquery name="q" datasource="#application.dsn#">
 			UPDATE nested_tree_objects
-			SET objectname = '#stSavedObject.categoryLabel#'
+			SET objectname = <cfqueryparam attributeCollection="#stObjectName#">
 			WHERE objectID = '#arguments.stProperties.objectID#'
 			</cfquery>		
 			

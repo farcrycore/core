@@ -141,40 +141,7 @@ $out:$
 		pleft = q.nleft;
 		plevel = q.nlevel;
 		
-		switch (application.dbType)
-			{
-				case "ora":
-				{
-					sql = "
-					insert into #arguments.dbowner#nested_tree_objects (ObjectID, ParentID, ObjectName, TypeName, Nleft, Nright, Nlevel)
-					values ('#arguments.objectid#', '#arguments.parentid#', '#arguments.objectName#', '#arguments.typeName#', #pleft# + 1, #pleft# + 2,  #plevel# + 1)";
-					break;
-				}
-				
-				case "mysql":
-				{
-					sql = "
-					insert nested_tree_objects (ObjectID, ParentID, ObjectName, TypeName, Nleft, Nright, Nlevel)
-					values ('#arguments.objectid#', '#arguments.parentid#', '#arguments.objectName#', '#arguments.typeName#', #pleft# + 1, #pleft# + 2,  #plevel# + 1)";	
-					break;
-				}
-				
-				case "postgresql":
-				{
-					sql = "
-					insert into nested_tree_objects (ObjectID, ParentID, ObjectName, TypeName, Nleft, Nright, Nlevel)
-					values ('#arguments.objectid#', '#arguments.parentid#', '#arguments.objectName#', '#arguments.typeName#', #pleft# + 1, #pleft# + 2,  #plevel# + 1)";	
-					break;
-				}
-				
-				default:
-				{
-					sql = "
-					insert into #arguments.dbowner#nested_tree_objects (ObjectID, ParentID, ObjectName, TypeName, Nleft, Nright, Nlevel)
-					select 	'#arguments.objectid#', '#arguments.parentid#', '#arguments.objectName#', '#arguments.typeName#', #pleft# + 1, #pleft# + 2,  #plevel# + 1";
-				}
-			}
-		scriptQuery(sql=sql, dsn=arguments.dsn);		
+		insertNode(dsn=arguments.dsn, dbowner=arguments.dbowner, objectid=arguments.objectid, parentid=arguments.parentid, objectname=arguments.objectName, typename=arguments.typeName, nleft=val(pleft) + 1, nright=val(pleft) + 2, nlevel=val(plevel) + 1);
 		</cfscript>
 
 		<cfcatch>

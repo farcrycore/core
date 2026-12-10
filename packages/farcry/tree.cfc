@@ -455,6 +455,34 @@ $out:$
 	<cfreturn stReturn>
 </cffunction>
 
+<cffunction name="insertNode" access="private" returntype="void" output="No" hint="Inserts a row into nested_tree_objects. Used by setRootNode, setOldest, setYoungest and setChild once they have worked out where the node goes.">
+	<cfargument name="dsn" required="yes" type="string">
+	<cfargument name="dbowner" required="yes" type="string">
+	<cfargument name="objectid" required="yes" type="string">
+	<cfargument name="parentid" required="yes" type="string" hint="An empty string for a root node.">
+	<cfargument name="objectname" required="yes" type="string">
+	<cfargument name="typename" required="yes" type="string">
+	<cfargument name="nleft" required="yes" type="numeric">
+	<cfargument name="nright" required="yes" type="numeric">
+	<cfargument name="nlevel" required="yes" type="numeric">
+
+	<!--- the gateway decides how a stored string is bound --->
+	<cfset var stObjectName = application.fc.lib.db.getValueForDBStorage(typename="nested_tree_objects", propertyname="objectname", value=arguments.objectname, dsn=arguments.dsn)>
+
+	<cfquery datasource="#arguments.dsn#">
+		insert into #arguments.dbowner#nested_tree_objects (ObjectID, ParentID, ObjectName, TypeName, Nleft, Nright, Nlevel)
+		values (
+			<cfqueryparam cfsqltype="cf_sql_varchar" value="#arguments.objectid#">,
+			<cfqueryparam cfsqltype="cf_sql_varchar" value="#arguments.parentid#" null="#not len(arguments.parentid)#">,
+			<cfqueryparam attributeCollection="#stObjectName#">,
+			<cfqueryparam cfsqltype="cf_sql_varchar" value="#arguments.typename#">,
+			<cfqueryparam cfsqltype="cf_sql_integer" value="#arguments.nleft#">,
+			<cfqueryparam cfsqltype="cf_sql_integer" value="#arguments.nright#">,
+			<cfqueryparam cfsqltype="cf_sql_integer" value="#arguments.nlevel#">
+		)
+	</cfquery>
+</cffunction>
+
 
 <cffunction name="getBloodLine" access="public" returntype="query" hint="Get the ancestors, the siblings of each older generation, the siblings and the children of a given objectid." output="No" bDocument="true">
 	<cfargument name="dsn" required="yes" type="string" default="#application.dsn#">

@@ -48,11 +48,7 @@ $out:$
 	stTmp.message = "Root node inserted.";
 	if(NOT rootNodeExists(typename=arguments.typename, dsn=arguments.dsn))
 	{	
-		sql = "
-		  insert into #arguments.dbowner#nested_tree_objects
-		  (ObjectID, ParentID, ObjectName, TypeName, Nleft, Nright, Nlevel)
-		  values  ('#arguments.objectid#',null, '#arguments.objectName#','#arguments.typeName#',1, 2, 0)" ; 
-		scriptQuery(sql=sql, dsn=arguments.dsn);
+		insertNode(dsn=arguments.dsn, dbowner=arguments.dbowner, objectid=arguments.objectid, parentid="", objectname=arguments.objectName, typename=arguments.typeName, nleft=1, nright=2, nlevel=0);
 	}
 	else
 	{

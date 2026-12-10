@@ -224,6 +224,13 @@
 		</cfswitch>
 	</cffunction>	
 	
+	<cffunction name="getValueForDBStorage" access="public" output="false" returntype="struct" hint="Returns cfsqltype, null, and value for a value that is being stored in a column (INSERT values, UPDATE SET). The same as getValueForDB unless a gateway binds stored values differently. Not for values compared in a WHERE clause.">
+		<cfargument name="schema" type="struct" required="true" />
+		<cfargument name="value" type="any" required="true" />
+		
+		<cfreturn getValueForDB(schema=arguments.schema,value=arguments.value) />
+	</cffunction>
+	
 	<!--- DATA ACCESS --->
 	<cffunction name="createData" access="public" returntype="struct" output="false" hint="Creates a new row in the db for the given properties">
 		<cfargument name="schema" type="struct" required="true" hint="Type metadata" />
@@ -274,7 +281,7 @@
 						<cfif structkeyexists(arguments.schema.fields,thisfield) and structkeyexists(arguments.stProperties,thisfield) and not arguments.schema.fields[thisfield].type eq "array" and arguments.schema.fields[thisfield].savable>
 							<cfif NOT bFirst>,</cfif><cfset bFirst = false />
 							
-							<cfset stVal = getValueForDB(schema=arguments.schema.fields[thisfield],value=arguments.stProperties[thisfield]) />
+							<cfset stVal = getValueForDBStorage(schema=arguments.schema.fields[thisfield],value=arguments.stProperties[thisfield]) />
 							<cfqueryparam attributeCollection="#stVal#" />
 						</cfif>
 					</cfloop>
@@ -372,7 +379,7 @@
 								<cfif structkeyexists(arguments.schema.fields,thisfield) and not arguments.schema.fields[thisfield].type eq "array" and not listcontains(arraytolist(arguments.schema.indexes.primary.fields),thisfield) and arguments.schema.fields[thisfield].savable>
 									<cfif NOT bFirst>,</cfif><cfset bFirst = false />
 									
-									<cfset stVal = getValueForDB(schema=arguments.schema.fields[thisfield],value=arguments.stProperties[thisfield]) />
+									<cfset stVal = getValueForDBStorage(schema=arguments.schema.fields[thisfield],value=arguments.stProperties[thisfield]) />
 									#thisfield#=<cfqueryparam attributeCollection="#stVal#" />
 								</cfif>
 							</cfloop>

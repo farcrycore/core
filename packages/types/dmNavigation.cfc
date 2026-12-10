@@ -104,14 +104,18 @@
 	<cffunction name="AfterSave" access="public" output="true" returntype="struct" hint="Called from ProcessFormObjects and run after the object has been saved.">
 		<cfargument name="stProperties" required="yes" type="struct" hint="A structure containing the contents of the properties that were saved to the object.">
 		
+		<cfset var stObjectName = structNew() />
+		
 		<cflock scope="Application" timeout="20">
 			<cfset application.navid = getNavAlias(bIgnoreCache=true)>
 		</cflock>
 		
 		<cfif structKeyExists(stProperties, "title")>
+			<cfset stObjectName = application.fc.lib.db.getValueForDBStorage(typename="nested_tree_objects", propertyname="objectname", value=stProperties.title, dsn=application.dsn) />
+			
 			<cfquery datasource="#application.dsn#">
 			UPDATE #application.dbowner#nested_tree_objects 
-			SET objectName = <cfqueryparam cfsqltype="cf_sql_varchar" value="#stProperties.title#">
+			SET objectName = <cfqueryparam attributeCollection="#stObjectName#">
 			WHERE objectID = '#stProperties.ObjectID#'
 			</cfquery>
 		</cfif>

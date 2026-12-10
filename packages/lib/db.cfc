@@ -648,6 +648,26 @@
 		<cfreturn getGateway(dsn=arguments.dsn, mode="write").setArrayData(schema=schema.fields[arguments.propertyname],aProperties=arguments.aProperties,parentid=arguments.objectid,logLocation=logLocation) />
 	</cffunction>
 	
+	<cffunction name="getValueForDBStorage" access="public" output="false" returntype="struct" hint="Returns the cfqueryparam attributes the gateway uses when storing a value in a property. For hand written INSERT values and UPDATE SET clauses; not for values compared in a WHERE clause.">
+		<cfargument name="typename" type="string" required="true" hint="The name of the content type or schema" />
+		<cfargument name="propertyname" type="string" required="true" />
+		<cfargument name="value" type="any" required="true" />
+		<cfargument name="dsn" type="string" required="false" default="" />
+		
+		<cfset var schema = getTableMetadata(arguments.typename) />
+		
+		<cfif not len(arguments.dsn) and structKeyExists(schema, "dsn")>
+			<cfset arguments.dsn = schema.dsn />
+		</cfif>
+		
+		<!--- a hand written query can target a datasource that has no gateway of its own --->
+		<cfif len(arguments.dsn) and not structKeyExists(variables.gateways, arguments.dsn)>
+			<cfset arguments.dsn = "" />
+		</cfif>
+		
+		<cfreturn getGateway(dsn=arguments.dsn, mode="write").getValueForDBStorage(schema=schema.fields[arguments.propertyname],value=arguments.value) />
+	</cffunction>
+	
 	<cffunction name="getData" access="public" output="false" returntype="struct" hint="Get data for a specific objectid and return as a structure, including array properties and typename.">
 		<cfargument name="typename" type="string" required="true" hint="The name of the content type" />
 		<cfargument name="bDepth" type="numeric" required="false" default="1" hint="0:Everything (with full structs for all array field elements),1:Everything (only extended array field as structs),2:No array fields,3:No array or longchar fields" />

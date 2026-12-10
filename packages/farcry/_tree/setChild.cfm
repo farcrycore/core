@@ -116,10 +116,7 @@ $out:$
 		q = scriptQuery(sql=sql, dsn=arguments.dsn);		
 		pLevel = q.Plevel;	
 		
-		sql ="
-		   insert into #arguments.dbowner#nested_tree_objects (ObjectID, ParentID, ObjectName, TypeName, Nleft, Nright, Nlevel)
-		  values ('#arguments.objectid#', '#arguments.parentid#', '#arguments.objectName#', '#arguments.typeName#', #maxr# + 1, #maxr# + 2,  #plevel# + 1)";  
-		scriptQuery(sql=sql, dsn=arguments.dsn);	  
+		insertNode(dsn=arguments.dsn, dbowner=arguments.dbowner, objectid=arguments.objectid, parentid=arguments.parentid, objectname=arguments.objectName, typename=arguments.typeName, nleft=val(maxr) + 1, nright=val(maxr) + 2, nlevel=val(plevel) + 1);
 	}
 	</cfscript>
 	

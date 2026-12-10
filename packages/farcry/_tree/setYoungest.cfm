@@ -45,8 +45,6 @@ $out:$
 <cfset stTmp.message = "Node inserted as youngest child.">
 
 <cfscript>
-	// escape any single quotes
-	arguments.objectName = replace(arguments.objectName,"'","''","ALL");
 	// make youngest child (child is inserted in tree under parent in extreme right pos)
 	stReturn = structNew();
 	sql = "
@@ -81,41 +79,7 @@ $out:$
 		q = scriptQuery(sql=sql, dsn=arguments.dsn);	
 		pLevel = q.nlevel;	
 		
-		switch (application.dbType)
-			{
-				case "ora":
-				{
-					sql = "
-					insert into nested_tree_objects (ObjectID, ParentID, ObjectName, TypeName, Nleft, Nright, Nlevel)
-					values ('#arguments.objectid#', '#arguments.parentid#', '#arguments.objectName#', '#arguments.typeName#', #maxr# + 1, #maxr# + 2,  #plevel# + 1)";
-					break;
-				}
-				
-				case "mysql":
-				{
-					sql = "
-					insert nested_tree_objects (ObjectID, ParentID, ObjectName, TypeName, Nleft, Nright, Nlevel)
-					values 	('#arguments.objectid#', '#arguments.parentid#', '#arguments.objectName#', '#arguments.typeName#', #maxr# + 1, #maxr# + 2,  #plevel# + 1)";
-					break;
-				}
-				
-				case "postgresql":
-				{
-					sql = "
-					insert into nested_tree_objects (ObjectID, ParentID, ObjectName, TypeName, Nleft, Nright, Nlevel)
-					values 	('#arguments.objectid#', '#arguments.parentid#', '#arguments.objectName#', '#arguments.typeName#', #maxr# + 1, #maxr# + 2,  #plevel# + 1)";
-					break;
-				}
-				
-				default:
-				{
-					sql = "
-					insert into #arguments.dbowner#nested_tree_objects (ObjectID, ParentID, ObjectName, TypeName, Nleft, Nright, Nlevel)
-					select 	'#arguments.objectid#', '#arguments.parentid#', '#arguments.objectName#', '#arguments.typeName#', #maxr# + 1, #maxr# + 2,  #plevel# + 1";
-				}
-			}
-			
-		scriptQuery(sql=sql, dsn=arguments.dsn);		
+		insertNode(dsn=arguments.dsn, dbowner=arguments.dbowner, objectid=arguments.objectid, parentid=arguments.parentid, objectname=arguments.objectName, typename=arguments.typeName, nleft=val(maxr) + 1, nright=val(maxr) + 2, nlevel=val(plevel) + 1);
 		
 	}	
 

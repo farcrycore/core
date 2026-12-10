@@ -1,5 +1,35 @@
 <cfcomponent extends="BaseGateway" dbType="mssql:Microsoft SQL 2000 and before" usesDBOwner="true">
 	
+	<cffunction name="init" access="public" returntype="any" output="false" hint="Initializes the instance data">
+		<cfargument name="dsn" type="string" required="true" />
+		<cfargument name="dbowner" type="string" required="true" />
+		<cfargument name="dbtype" type="string" required="true" />
+		
+		<cfset super.init(argumentCollection=arguments) />
+		
+		<!--- worked out once, here, because getValueForDBStorage is called while a cfquery is being built --->
+		<cfset this.bUnicodeParams = canBindUnicodeParams() />
+		
+		<cfreturn this />
+	</cffunction>
+	
+	<cffunction name="canBindUnicodeParams" access="private" returntype="boolean" output="false" hint="True if this connection accepts an nvarchar parameter and delivers it intact. JDBC 3 drivers such as jTDS reject the type.">
+		<cfset var q = "" />
+		
+		<cftry>
+			<!--- chr(2309) is outside every legacy SQL Server code page, so it only arrives intact if the parameter really is sent as unicode --->
+			<cfquery datasource="#this.dsn#" name="q">
+				SELECT UNICODE(<cfqueryparam cfsqltype="cf_sql_nvarchar" value="#chr(2309)#" />) AS charcode
+			</cfquery>
+			
+			<cfreturn q.charcode eq 2309 />
+			
+			<cfcatch>
+				<cfreturn false />
+			</cfcatch>
+		</cftry>
+	</cffunction>
+	
 	<!--- UTILITY FUNCTIONS --->
 	<cffunction name="logQuery" access="public" returntype="void" output="false" hint="Logs specified query result to the specified file">
 		<cfargument name="logfile" type="string" required="true" hint="Log file" />
@@ -89,6 +119,23 @@
 				</cfif>
 			</cfcase>
 		</cfswitch>
+		
+		<cfreturn stResult />
+	</cffunction>
+	
+	<cffunction name="getValueForDBStorage" access="public" output="false" returntype="struct" hint="Returns cfsqltype, null, and value for a value that is being stored in a column. Strings are bound as nvarchar where the connection supports it.">
+		<cfargument name="schema" type="struct" required="true" />
+		<cfargument name="value" type="any" required="true" />
+		
+		<cfset var stResult = getValueForDB(schema=arguments.schema,value=arguments.value) />
+		
+		<!--- A varchar parameter is sent in the database's code page when the connection has sendStringParametersAsUnicode=false,
+			  which turns any character outside that code page into a question mark. An nvarchar parameter is always sent as unicode.
+			  Values compared in a WHERE clause keep getValueForDB: an nvarchar parameter against a varchar key column makes
+			  SQL Server convert the column and scan the table. --->
+		<cfif structKeyExists(this,"bUnicodeParams") and this.bUnicodeParams and structKeyExists(stResult,"cfsqltype") and stResult.cfsqltype eq "cf_sql_varchar">
+			<cfset stResult.cfsqltype = "cf_sql_nvarchar" />
+		</cfif>
 		
 		<cfreturn stResult />
 	</cffunction>
