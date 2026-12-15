@@ -1,17 +1,26 @@
 <cfimport taglib="/farcry/core/tags/webskin" prefix="skin" />
 <cfimport taglib="/farcry/core/tags/admin" prefix="admin" />
 
-<cfset stProperties = structnew() />
-<cfset stProperties.objectid = stobj.objectid />
-<cfset stProperties.userstatus = "active" />
-
-<cfset stResult = setData(stProperties="#stProperties#") />
 <!--- not available while the FarCry User Directory is not enabled for sign-in --->
 <cfif structKeyExists(application.security, "isUDEnabled") and not application.security.isUDEnabled("CLIENTUD")>
 	<cfset application.security.showDirectoryNotEnabled() />
 	<cfexit method="exittemplate">
 </cfif>
 
+<!--- confirm a pending registration only; an account in any other state is left as it is, and so is a request that names no stored account --->
+<cfset stLocal.userstatus = "" />
+<cfif structKeyExists(stobj, "userstatus") and not (structKeyExists(stobj, "bDefaultObject") and stobj.bDefaultObject)>
+	<cfset stLocal.userstatus = stobj.userstatus />
+</cfif>
+<cfset stLocal.bConfirmed = stLocal.userstatus eq "active" />
+<cfif stLocal.userstatus eq "pending">
+	<cfset stProperties = structnew() />
+	<cfset stProperties.objectid = stobj.objectid />
+	<cfset stProperties.userstatus = "active" />
+
+	<cfset stResult = setData(stProperties="#stProperties#") />
+	<cfset stLocal.bConfirmed = true />
+</cfif>
 
 <!--- TODO: Need to login here --->
 
@@ -20,10 +29,14 @@
 
 <cfoutput><div class="loginInfo"></cfoutput>
 
-<admin:resource key="coapi.farLogin.register.complete@html" var1="#application.fapi.getLink(objectid=application.fapi.getNavID('home'))#"><cfoutput>
-	<p>Your Registration is now complete</p>
-	<p><a href="{1}">Click here</a> to return to the home page.</p>
-</cfoutput></admin:resource>
+<cfif stLocal.bConfirmed>
+	<admin:resource key="coapi.farLogin.register.complete@html" var1="#application.fapi.getLink(objectid=application.fapi.getNavID('home'))#"><cfoutput>
+		<p>Your Registration is now complete</p>
+		<p><a href="{1}">Click here</a> to return to the home page.</p>
+	</cfoutput></admin:resource>
+<cfelse>
+	<admin:resource key="coapi.farLogin.register.invalid@html"><cfoutput><p>Not a valid registration. Would you like to register now?</p></cfoutput></admin:resource>
+</cfif>
 
 
 <ft:buttonPanel>

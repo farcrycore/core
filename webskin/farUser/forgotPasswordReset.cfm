@@ -30,7 +30,8 @@
 		<ft:validateFormObjects typename="farUser" objectid="#session.resetPWUserID#" />
 
 		<cfif request.stFarcryFormValidation.bSuccess>
-			<ft:processFormObjects typename="farUser" r_stProperties="stProperties">
+			<!--- only the account this reset was opened for is processed --->
+			<ft:processFormObjects typename="farUser" objectid="#session.resetPWUserID#" r_stProperties="stProperties">
 				<cfif structKeyExists(stProperties, "password")>
 				
 					<cfset structDelete(session,"resetPWUserID")>
@@ -124,7 +125,7 @@
 				&middot;
 				<skin:buildLink type="farUser" view="forgotUserID" rbkey="coapi.farLogin.login.forgotuserid">Forgot Username</skin:buildLink>
 			</sec:CheckPermission>
-			<sec:CheckPermission webskinpermission="forgotUserID" type="farUser">
+			<sec:CheckPermission webskinpermission="forgotPassword" type="farUser">
 				&middot;
 				<skin:buildLink type="farUser" view="forgotPassword" rbkey="coapi.farLogin.login.forgotpassword">Forgot Password</skin:buildLink>
 			</sec:CheckPermission>

@@ -7,6 +7,12 @@
 <cfimport taglib="/farcry/core/tags/admin" prefix="admin" />
 <cfimport taglib="/farcry/core/tags/webskin" prefix="skin" />
 
+<!--- own-password change is for FarCry User Directory sessions only; the account is resolved from the session userid, which names a farUser for that directory alone --->
+<cfif not application.security.isLoggedIn() or application.security.getCurrentUD() neq "CLIENTUD">
+	<skin:view typename="farCOAPI" webskin="webtopBodyNotFound" />
+	<cfexit method="exittemplate">
+</cfif>
+
 <ft:serverSideValidation />
 
 <!--- an impersonated session must not change the account holder's password; the self-only check below passes under impersonation (both sides resolve to the impersonated user), so guard on it explicitly --->

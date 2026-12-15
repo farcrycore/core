@@ -92,7 +92,7 @@
 
 		<p class="help-inline">
 			<skin:buildLink href="#application.url.webtoplogin#" rbkey="coapi.farLogin.login.login">Login</skin:buildLink>
-			<sec:CheckPermission webskinpermission="forgotUserID" type="farUser">
+			<sec:CheckPermission webskinpermission="forgotPassword" type="farUser">
 				&middot;
 				<skin:buildLink type="farUser" view="forgotPassword" rbkey="coapi.farLogin.login.forgotpassword">Forgot Password</skin:buildLink>
 			</sec:CheckPermission>
