@@ -1,5 +1,11 @@
 <cfimport taglib="/farcry/core/tags/admin" prefix="admin" />
 
+<!--- not available while the FarCry User Directory is not enabled for sign-in --->
+<cfif structKeyExists(application.security, "isUDEnabled") and not application.security.isUDEnabled("CLIENTUD")>
+	<cfset application.security.showDirectoryNotEnabled() />
+	<cfexit method="exittemplate">
+</cfif>
+
 <cfset stProperties = structNew() />
 <cfset stProperties.objectid = stobj.objectid />
 <cfset stProperties.forgotPasswordHash = application.fc.utils.generateRandomString() />

@@ -6,6 +6,12 @@
 <cfset stProperties.userstatus = "active" />
 
 <cfset stResult = setData(stProperties="#stProperties#") />
+<!--- not available while the FarCry User Directory is not enabled for sign-in --->
+<cfif structKeyExists(application.security, "isUDEnabled") and not application.security.isUDEnabled("CLIENTUD")>
+	<cfset application.security.showDirectoryNotEnabled() />
+	<cfexit method="exittemplate">
+</cfif>
+
 
 <!--- TODO: Need to login here --->
 

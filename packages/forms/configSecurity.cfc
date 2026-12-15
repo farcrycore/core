@@ -24,6 +24,18 @@
 		ftSeq="5" ftFieldset="Form Security" ftLabel="Enable CSRF Tokens on forms"
 		ftHint="Check this box to enable CSRF token generation/validation on all forms by default">
 
+	<!--- User directories --->
+
+	<cfproperty name="enabledUserDirectories" type="string" default="" required="false"
+		ftSeq="6" ftFieldset="User Directories" ftLabel="Sign-in directories"
+		ftType="list" ftRenderType="checkbox" ftListData="listInstalledUserDirectories"
+		ftHint="Which installed user directories people may sign in with. Leave every box unticked to allow every installed directory, including any installed later. A directory that is left out cannot be used to sign in anywhere, and its password reset and registration pages are unavailable; its accounts can still be administered. The directory you are signed in through always stays ticked; to leave it out, sign in through another ticked directory first. Env: FARCRY_CONFIG_SECURITY_ENABLEDUSERDIRECTORIES, a comma separated list of the keys shown in brackets.">
+
+	<cfproperty name="webtopUserDirectories" type="string" default="" required="false"
+		ftSeq="7" ftFieldset="User Directories" ftLabel="Webtop directories"
+		ftType="list" ftRenderType="checkbox" ftListData="listInstalledUserDirectories"
+		ftHint="Which of the sign-in directories may hold webtop access. Leave every box unticked to allow all of them. Someone who signs in through a directory that is left out keeps their other roles, but is signed in without any role that grants webtop access. The directory you are signed in through always stays ticked; to leave it out, sign in through another ticked directory first. Env: FARCRY_CONFIG_SECURITY_WEBTOPUSERDIRECTORIES, a comma separated list of the keys shown in brackets.">
+
 	<!--- Password policy --->
 	
 	<cfproperty name="passwordMinLength" type="integer" ftType="integer" default="6" ftValidation="required"
@@ -139,13 +151,177 @@
 		<cfset querysetcell(qUD,"value","") />
 		<cfset querysetcell(qUD,"name","First Enabled Directory") />
 		
-		<cfloop list="#application.security.getAllUD()#" index="thisud">
-			<cfset queryaddrow(qUD) />
-			<cfset querysetcell(qUD,"value",thisud) />
-			<cfset querysetcell(qUD,"name",application.security.userdirectories[thisud].title) />
+		<!--- every ready directory is offered, including one the directory settings currently leave out, so that saving this form does not clear a default that names it --->
+		<cfloop list="#application.security.userdirectoryorder#" index="thisud">
+			<cfif application.security.userdirectories[thisud].isEnabled()>
+				<cfset queryaddrow(qUD) />
+				<cfset querysetcell(qUD,"value",thisud) />
+				<cfset querysetcell(qUD,"name",application.security.userdirectories[thisud].title) />
+			</cfif>
 		</cfloop>
 		
 		<cfreturn qUD />
+	</cffunction>
+
+	<cffunction name="listInstalledUserDirectories" access="public" returntype="query" description="Returns every installed user directory, whether or not the directory settings currently permit it" output="false">
+		<cfset var qUD = querynew("name,value") />
+		<cfset var thisud = "" />
+		<cfset var oUD = "" />
+		<cfset var lSeen = "" />
+
+		<cfloop list="#application.security.userdirectoryorder#" index="thisud">
+			<cfif not listFindNoCase(lSeen, thisud)>
+				<cfset lSeen = listAppend(lSeen, thisud) />
+				<cfset oUD = application.security.userdirectories[thisud] />
+				<cfset queryaddrow(qUD) />
+				<cfset querysetcell(qUD,"value",oUD.key) />
+				<cfset querysetcell(qUD,"name","#oUD.title# (#oUD.key#)" & (oUD.isEnabled() ? "" : " - not set up")) />
+			</cfif>
+		</cfloop>
+
+		<cfreturn qUD />
+	</cffunction>
+
+	<cffunction name="ftValidateEnabledUserDirectories" access="public" output="false" returntype="struct" hint="Validates the sign-in directories setting">
+		<cfargument name="objectid" required="true" type="string" hint="The objectid of the object that this field is part of.">
+		<cfargument name="typename" required="true" type="string" hint="The name of the type that this field is part of.">
+		<cfargument name="stFieldPost" required="true" type="struct" hint="The fields that are relevent to this field type.">
+		<cfargument name="stMetadata" required="true" type="struct" hint="The metadata for this property.">
+
+		<cfreturn validateDirectorySetting(value=arguments.stFieldPost.value, property="enabledUserDirectories") />
+	</cffunction>
+
+	<cffunction name="ftValidateWebtopUserDirectories" access="public" output="false" returntype="struct" hint="Validates the webtop directories setting">
+		<cfargument name="objectid" required="true" type="string" hint="The objectid of the object that this field is part of.">
+		<cfargument name="typename" required="true" type="string" hint="The name of the type that this field is part of.">
+		<cfargument name="stFieldPost" required="true" type="struct" hint="The fields that are relevent to this field type.">
+		<cfargument name="stMetadata" required="true" type="struct" hint="The metadata for this property.">
+
+		<cfreturn validateDirectorySetting(value=arguments.stFieldPost.value, property="webtopUserDirectories") />
+	</cffunction>
+
+	<cffunction name="ftEditEnabledUserDirectories" access="public" returntype="string" output="false" hint="Renders the sign-in directories field">
+		<cfargument name="typename" type="string" required="false" default="" />
+		<cfargument name="stObject" type="struct" required="false" default="#structNew()#" />
+		<cfargument name="stMetadata" type="struct" required="false" default="#structNew()#" />
+		<cfargument name="fieldname" type="string" required="false" default="" />
+		<cfargument name="inputClass" type="string" required="false" default="" />
+
+		<cfreturn editDirectorySetting(typename=arguments.typename, stObject=arguments.stObject, stMetadata=arguments.stMetadata, fieldname=arguments.fieldname, inputClass=arguments.inputClass) />
+	</cffunction>
+
+	<cffunction name="ftEditWebtopUserDirectories" access="public" returntype="string" output="false" hint="Renders the webtop directories field">
+		<cfargument name="typename" type="string" required="false" default="" />
+		<cfargument name="stObject" type="struct" required="false" default="#structNew()#" />
+		<cfargument name="stMetadata" type="struct" required="false" default="#structNew()#" />
+		<cfargument name="fieldname" type="string" required="false" default="" />
+		<cfargument name="inputClass" type="string" required="false" default="" />
+
+		<cfreturn editDirectorySetting(typename=arguments.typename, stObject=arguments.stObject, stMetadata=arguments.stMetadata, fieldname=arguments.fieldname, inputClass=arguments.inputClass) />
+	</cffunction>
+
+	<cffunction name="editDirectorySetting" access="private" returntype="string" output="false" hint="The checkbox list for a directory setting, or a note in its place where the setting cannot be changed from here. With a note nothing is posted for the field, so the stored value stays as it is.">
+		<cfargument name="typename" type="string" required="true" />
+		<cfargument name="stObject" type="struct" required="true" />
+		<cfargument name="stMetadata" type="struct" required="true" />
+		<cfargument name="fieldname" type="string" required="true" />
+		<cfargument name="inputClass" type="string" required="true" />
+
+		<!--- a project that replaces the security component has to carry these settings before they can take effect --->
+		<cfif not structKeyExists(application.security, "isUDEnabled")>
+			<cfreturn '<span class="label label-important">Not available</span> <span class="help-inline">This project replaces the security component, and its copy does not support this setting. Merge the user directory changes into it first.</span>' />
+		</cfif>
+
+		<!--- not changed from an impersonated session: the directory that has to stay ticked is the administrator's own, not the impersonated user's --->
+		<cfif structKeyExists(session, "impersonator")>
+			<cfreturn displayDirectorySetting(structKeyExists(arguments.stMetadata, "value") ? arguments.stMetadata.value : "") & ' <span class="help-inline">This setting cannot be changed while impersonating another user.</span>' />
+		</cfif>
+
+		<cfreturn application.formtools["list"].oFactory.edit(typename=arguments.typename, stObject=arguments.stObject, stMetadata=arguments.stMetadata, fieldname=arguments.fieldname, inputClass=arguments.inputClass) />
+	</cffunction>
+
+	<cffunction name="ftDisplayEnabledUserDirectories" access="public" returntype="string" output="false" hint="Read-only display of the sign-in directories setting, e.g. when it is supplied by the environment">
+		<cfargument name="typename" type="string" required="false" default="" />
+		<cfargument name="stObject" type="struct" required="false" default="#structNew()#" />
+		<cfargument name="stMetadata" type="struct" required="false" default="#structNew()#" />
+		<cfargument name="fieldname" type="string" required="false" default="" />
+
+		<cfreturn displayDirectorySetting(structKeyExists(arguments.stMetadata, "value") ? arguments.stMetadata.value : "") />
+	</cffunction>
+
+	<cffunction name="ftDisplayWebtopUserDirectories" access="public" returntype="string" output="false" hint="Read-only display of the webtop directories setting, e.g. when it is supplied by the environment">
+		<cfargument name="typename" type="string" required="false" default="" />
+		<cfargument name="stObject" type="struct" required="false" default="#structNew()#" />
+		<cfargument name="stMetadata" type="struct" required="false" default="#structNew()#" />
+		<cfargument name="fieldname" type="string" required="false" default="" />
+
+		<cfreturn displayDirectorySetting(structKeyExists(arguments.stMetadata, "value") ? arguments.stMetadata.value : "") />
+	</cffunction>
+
+	<cffunction name="displayDirectorySetting" access="private" returntype="string" output="false" hint="Describes a directory setting value the way the policy reads it: keys trimmed, and a key that matches no installed directory called out">
+		<cfargument name="value" type="any" required="true" />
+
+		<cfset var aLabels = arrayNew(1) />
+		<cfset var key = "" />
+		<cfset var lSeen = "" />
+
+		<cfif isSimpleValue(arguments.value)>
+			<cfloop list="#arguments.value#" index="key">
+				<cfset key = trim(key) />
+				<cfif len(key) and not listFindNoCase(lSeen, key)>
+					<cfset lSeen = listAppend(lSeen, key) />
+					<cfif structKeyExists(application.security.userdirectories, key)>
+						<cfset arrayAppend(aLabels, "#application.security.userdirectories[key].title# (#application.security.userdirectories[key].key#)") />
+					<cfelse>
+						<cfset arrayAppend(aLabels, "#key# (not installed)") />
+					</cfif>
+				</cfif>
+			</cfloop>
+		</cfif>
+
+		<cfif not arrayLen(aLabels)>
+			<cfreturn "Every installed directory" />
+		</cfif>
+
+		<cfreturn encodeForHTML(arrayToList(aLabels, ", ")) />
+	</cffunction>
+
+	<cffunction name="validateDirectorySetting" access="private" output="false" returntype="struct" hint="Reduces a posted directory setting to installed directory keys. It always passes, because this form cannot show a refused field and a refusal would discard the rest of the save: a value that cannot be accepted as posted is corrected, or the stored value is kept.">
+		<cfargument name="value" type="string" required="true" hint="The posted value: a list of directory keys" />
+		<cfargument name="property" type="string" required="true" hint="enabledUserDirectories or webtopUserDirectories" />
+
+		<cfset var oField = createObject("component", application.formtools["field"].packagePath) />
+		<cfset var stored = application.fapi.getConfig("security", arguments.property, "") />
+		<cfset var lPosted = "" />
+		<cfset var lKeys = "" />
+		<cfset var key = "" />
+		<cfset var currentUD = application.security.getCurrentUD() />
+
+		<cfif not isSimpleValue(stored)>
+			<cfset stored = "" />
+		</cfif>
+
+		<cfloop list="#arguments.value#" index="key">
+			<cfset key = trim(key) />
+			<cfif len(key) and not listFindNoCase(lPosted, key)>
+				<cfset lPosted = listAppend(lPosted, key) />
+				<cfif structKeyExists(application.security.userdirectories, key)>
+					<cfset lKeys = listAppend(lKeys, application.security.userdirectories[key].key) />
+				</cfif>
+			</cfif>
+		</cfloop>
+
+		<!--- the stored value is kept: from an impersonated session, on a project whose security component does not carry the settings, and when a posted key is not an installed directory (the form offers installed ones only) --->
+		<cfif structKeyExists(session, "impersonator") or not structKeyExists(application.security, "isUDEnabled") or listLen(lKeys) neq listLen(lPosted)>
+			<cfreturn oField.passed(value=stored) />
+		</cfif>
+
+		<!--- the directory the current user signed in through stays ticked --->
+		<cfif len(lKeys) and len(currentUD) and not listFindNoCase(lKeys, currentUD)>
+			<cfset lKeys = listAppend(lKeys, structKeyExists(application.security.userdirectories, currentUD) ? application.security.userdirectories[currentUD].key : currentUD) />
+		</cfif>
+
+		<cfreturn oField.passed(value=lKeys) />
 	</cffunction>
 
 	<cffunction name="listHashAlgorithms" access="public" returntype="query" description="Returns the available password hash algorithms" output="false">

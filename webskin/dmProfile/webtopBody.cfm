@@ -89,6 +89,12 @@
 		</cfif>
 	<cfelseif not len(stProfile.username)>
 		<skin:bubble title="Error" message="Invalid user" tags="security,error" />
+	<cfelseif structKeyExists(application.security, "isUDEnabled") and not application.security.isUDEnabled(stProfile.userdirectory)>
+		<!--- impersonating creates a session as the user, so it follows the sign-in setting --->
+		<skin:bubble title="Error" message="This user's directory is not enabled for sign-in in this environment, so the user cannot be impersonated." tags="security,error" />
+	<cfelseif structKeyExists(application.security, "isUDWebtopEnabled") and not application.security.isUDWebtopEnabled(application.security.getCurrentUD())>
+		<!--- impersonating can create a session that holds webtop access, so it is not open to a session whose own directory does not hold it --->
+		<skin:bubble title="Error" message="Impersonating users is not available to accounts from your user directory in this environment." tags="security,error" />
 	<cfelseif application.fapi.hasWebskin("dmProfile", "webtopBodyImpersonate#stProfile.userdirectory#")>
 		<!--- If the directory specifies a webskin, presumably for configurating the impersonation, use that --->
 		<skin:onReady><cfoutput>
@@ -133,6 +139,25 @@
 <!--- offer the MFA reset action only when multi-factor is switched on for the site --->
 <cfif application.fapi.getConfig("security","mfaMode","off") neq "off">
 	<cfset lCustomActions = listInsertAt(lCustomActions, 2, "Manage multi-factor") /><!--- slot directly after "Change password" --->
+</cfif>
+
+<!--- say which installed user directories the directory settings restrict in this environment; their accounts can still be maintained here --->
+<cfif structKeyExists(application.security, "isUDWebtopEnabled")>
+	<cfset stLocal.aSignInOff = arrayNew(1) />
+	<cfset stLocal.aWebtopOff = arrayNew(1) />
+	<cfloop list="#structKeyList(application.security.userdirectories)#" index="stLocal.thisud">
+		<cfif not application.security.isUDEnabled(stLocal.thisud)>
+			<cfset arrayAppend(stLocal.aSignInOff, application.security.userdirectories[stLocal.thisud].title) />
+		<cfelseif not application.security.isUDWebtopEnabled(stLocal.thisud)>
+			<cfset arrayAppend(stLocal.aWebtopOff, application.security.userdirectories[stLocal.thisud].title) />
+		</cfif>
+	</cfloop>
+	<cfif arrayLen(stLocal.aSignInOff)>
+		<cfoutput><div class="alert alert-info">Sign-in is turned off in this environment for: #encodeForHTML(arrayToList(stLocal.aSignInOff, ", "))#. These accounts cannot sign in, but can still be maintained here.</div></cfoutput>
+	</cfif>
+	<cfif arrayLen(stLocal.aWebtopOff)>
+		<cfoutput><div class="alert alert-info">Webtop access is turned off in this environment for: #encodeForHTML(arrayToList(stLocal.aWebtopOff, ", "))#. These accounts sign in without the roles that grant webtop access.</div></cfoutput>
+	</cfif>
 </cfif>
 
 <ft:objectadmin

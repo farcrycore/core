@@ -11,6 +11,12 @@
 <cfimport taglib="/farcry/core/tags/security" prefix="sec" />
 <cfimport taglib="/farcry/core/tags/webskin" prefix="skin" />
 
+<!--- not available while the FarCry User Directory is not enabled for sign-in --->
+<cfif structKeyExists(application.security, "isUDEnabled") and not application.security.isUDEnabled("CLIENTUD")>
+	<cfset application.security.showDirectoryNotEnabled() />
+	<cfexit method="exittemplate">
+</cfif>
+
 <ft:serverSideValidation />
 
 <ft:processForm action="Register Now">

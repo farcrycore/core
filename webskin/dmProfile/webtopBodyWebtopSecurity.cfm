@@ -31,6 +31,15 @@ ENVIRONMENT VARIABLES
 	</h1>
 </cfoutput>
 
+<!--- the preview below is built from the user's roles; say when the directory settings mean those roles do not apply in this environment --->
+<cfif structKeyExists(application.security, "isUDWebtopEnabled")>
+	<cfif not application.security.isUDEnabled(stobj.userdirectory)>
+		<cfoutput><div class="alert alert-info">This user's directory is not enabled for sign-in in this environment, so the user cannot sign in. The preview shows what their roles would give.</div></cfoutput>
+	<cfelseif not application.security.isUDWebtopEnabled(stobj.userdirectory)>
+		<cfoutput><div class="alert alert-info">This user's directory does not hold webtop access in this environment. The user signs in without the roles that grant webtop access, so the preview shows what those roles would give.</div></cfoutput>
+	</cfif>
+</cfif>
+
 <cfif len(lRoleIDs)>
 
 	<skin:loadJS id="fc-jquery" />

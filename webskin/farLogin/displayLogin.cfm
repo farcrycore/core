@@ -40,14 +40,14 @@ FARCRY IMPORT FILES
 </cfif>
 
 
-<cfif listlen(application.security.getAllUD()) gt 1>
+<cfif listlen(application.security.getAllUD("login")) gt 1>
 	<cfif qExtraOptions.recordcount>
 		<cfset queryaddrow(qExtraOptions) />
 		<cfset querysetcell(qExtraOptions,"label","divider") />
 		<cfset querysetcell(qExtraOptions,"url","divider") />
 	</cfif>
 	
-	<cfloop list="#application.security.getAllUD()#" index="thisud">
+	<cfloop list="#application.security.getAllUD("login")#" index="thisud">
 		<cfset queryaddrow(qExtraOptions) />
 		<cfset querysetcell(qExtraOptions,"label",application.security.userdirectories[thisud].title) />
 		<cfset querysetcell(qExtraOptions,"url",application.fapi.getLink(href=application.url.webtoplogin,urlParameters="#stLocal.loginparams#&ud=#thisud#")) />
