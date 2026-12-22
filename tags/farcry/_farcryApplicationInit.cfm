@@ -159,6 +159,11 @@ test for the existance of each and act accordingly
 </cfif>
 
 
+<!--- log any directory setting that names a user directory which is not installed. this only logs; start-up carries on --->
+<cfif structKeyExists(application.security, "checkDirectoryPolicy")>
+	<cfset application.security.checkDirectoryPolicy() />
+</cfif>
+
 <!--- wrap this in a cftry catch in case the policystore isn't initialised yet  --->
 <!--- <cfif StructKeyExists(request,"init") AND request.init eq 0> --->
 

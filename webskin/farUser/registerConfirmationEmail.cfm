@@ -2,6 +2,12 @@
 <cfimport taglib="/farcry/core/tags/webskin" prefix="skin" />
 <cfimport taglib="/farcry/core/tags/admin" prefix="admin" />
 
+<!--- not available while the FarCry User Directory is not enabled for sign-in --->
+<cfif structKeyExists(application.security, "isUDEnabled") and not application.security.isUDEnabled("CLIENTUD")>
+	<cfset application.security.showDirectoryNotEnabled() />
+	<cfexit method="exittemplate">
+</cfif>
+
 
 <cfset stProfile = createObject("component", application.stcoapi["dmProfile"].packagePath).getProfile(userName="#stobj.userid#", ud="CLIENTUD") />
 

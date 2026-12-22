@@ -678,7 +678,7 @@
 		<!--- framework diagnostic: application shutdown, best effort since the scope is tearing down --->
 		<cftry>
 			<cfif structKeyExists(arguments.ApplicationScope, "fc") and structKeyExists(arguments.ApplicationScope.fc, "lib") and structKeyExists(arguments.ApplicationScope.fc.lib, "logger")>
-				<cfset arguments.ApplicationScope.fc.lib.logger.logEvent("app", "information", "FarCry Core application ended", { applicationName = (structKeyExists(arguments.ApplicationScope, "applicationname") ? arguments.ApplicationScope.applicationname : "") }) />
+				<cfset arguments.ApplicationScope.fc.lib.logger.logEvent("app", "information", "FarCry Core application ended", { applicationName = (structKeyExists(arguments.ApplicationScope, "applicationName") ? arguments.ApplicationScope.applicationName : "") }) />
 			</cfif>
 			<cfcatch type="any"></cfcatch>
 		</cftry>
@@ -687,7 +687,7 @@
 	</cffunction>
 
 
-	<cffunction name="OnError" access="public" returntype="void" output="true" hint="Fires when an exception occures that is not caught by a try/catch.">
+	<cffunction name="OnError" access="public" returntype="void" output="true" hint="Fires when an exception occurs that is not caught by a try/catch.">
 		<cfargument name="Exception" type="any" required="true" />
 		<cfargument name="EventName" type="string" required="false" default="" />
 		
@@ -748,6 +748,7 @@
 		BEGIN: Application Initialise 
 		----------------------------------------->
 		<cfset var oError = "" />
+		<cfset var bUpdateApp = false />
 
 		<cfparam name="url.updateapp" default="" />
 		
@@ -760,7 +761,7 @@
 		</cfif>
 		
 		<!--- determine if user has permission to perform updateapp; blocks potential denial of service attack --->
-		<cfif len(url.updateapp)>
+		<cfif isSimpleValue(url.updateapp) AND len(url.updateapp)>
 			<cfif url.updateapp EQ application.updateappKey>
 				<!--- CAN FORCE AND UPDATE IF THE USER KNOWS THE updateappKey --->
 				<cfset url.updateapp = true>
@@ -768,7 +769,7 @@
 				<cfif isBoolean(url.updateapp) AND ((isDefined("session.fc.mode.bAdmin") and session.fc.mode.bAdmin) OR (isDefined("session.dmSec.Authentication.bAdmin") and session.dmSec.Authentication.bAdmin))>
 					<!--- ADMINISTRATORS CAN ALWAYS UPDATE APP WITH 1 --->
 				<cfelse>
-					<!--- Not an adminstrator and didnt know the updateappkey --->
+					<!--- Not an administrator and did not know the updateappkey --->
 					<cfset url.updateapp = false>
 				</cfif>			
 			</cfif>
@@ -781,10 +782,13 @@
 			<cfset url.updateapp = true>
 		</cfif>
 		
+		<!--- keep the resolved updateapp flag; url.updateapp is also switched on below for any application start --->
+		<cfset bUpdateApp = (isBoolean(url.updateapp) AND url.updateapp) />
+
 		<!--- force application start sequence to be single threaded --->
-		<cfif (NOT structkeyexists(application, "bInit") OR NOT application.binit) OR url.updateapp>
+		<cfif (NOT structkeyexists(application, "bInit") OR NOT application.bInit) OR url.updateapp>
 			<cflock name="#application.applicationName#_init" type="exclusive" timeout="3" throwontimeout="true">
-				<cfif (NOT structkeyexists(application, "bInit") OR NOT application.binit) OR url.updateapp>
+				<cfif (NOT structkeyexists(application, "bInit") OR NOT application.bInit) OR url.updateapp>
 
 					<!--- set binit to false to block users accessing on restart --->
 					<cfset application.bInit =  false />
@@ -792,7 +796,7 @@
 					<cfset OnApplicationStart() />
 					
 					<!--- If the updateall flag was on, we also need to deploy default schema updates --->
-					<cfif structkeyexists(url,"updateall")>
+					<cfif structkeyexists(url,"updateall") AND bUpdateApp>
 						<cfset application.fc.lib.db.deployDefaultChanges() />
 						<cfset application.fapi.getContentType(typename="fixRefObjects").fixReferences()>
 					</cfif>
@@ -978,14 +982,8 @@
 		<!--- environment configuration --->
 		<cfparam name="this.bUseEnv" default="false" />
 
-		<!--- Option to archive --->
-		<cfparam name="this.bUseMediaArchive" default="false" />
-		
-		<!--- updateapp key used to updateapp without administrator privilages. Set to your own string in the farcryConstructor --->
+		<!--- updateapp key used to updateapp without administrator privileges. Set to your own string in the farcryConstructor --->
 		<cfparam name="this.updateappKey" default="#createUUID()#" />
-		
-		<!--- Used to identify subsites that are available to this application --->
-		<cfparam name="this.subsites" default="#structNew()#" />
 		
 		<cfset application.projectDirectoryName = this.projectDirectoryName />
 		
@@ -1084,7 +1082,6 @@
 		 ---------------------------------------->
 		<cfset application.fc = structNew() /><!--- FarCry Namespace in the application scope --->
 		<cfset application.fc.factory = structNew() /><!--- Struct to contain any factory classes that can be used by the application --->
-		<cfset application.fc.subsites = this.subsites /><!--- Struct to contain any subsites that may be included with the application --->
 		<cfset application.fc.utils = createObject("component", "farcry.core.packages.farcry.utils").init() /><!--- FarCry Utility Functions --->
 		<cfset application.fc.serverTimezone = createObject("java","java.util.TimeZone").getDefault().ID />
 		<cfset application.fc.container = createObject("component", "farcry.core.packages.rules.container").init() />
@@ -1137,12 +1134,6 @@
 		<cfset application.bUseDeviceDetection = this.bUseDeviceDetection />
 		<cfset application.bUseMobileWebskins = this.bUseMobileWebskins />
 		<cfset application.bUseTabletWebskins = this.bUseTabletWebskins />
-
-
-		<!------------------------------------------ 
-		USE MEDIA ARCHIVE?
-		 ------------------------------------------>
-		<cfset application.bUseMediaArchive = this.bUseMediaArchive />
 
 
 		<!------------------------------------------ 

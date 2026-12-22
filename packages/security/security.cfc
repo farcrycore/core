@@ -18,6 +18,8 @@
 		<cfset var ud = "" />
 		<cfset var oUD = "" />
 		<cfset var udMeta = "" />
+		<cfset var stUserDirectories = structnew() />
+		<cfset var lUserDirectoryOrder = "" />
 		
 		<!--- Cache --->
 		<cfset this.stPermissions = structNew() />
@@ -33,9 +35,11 @@
 		
 		<cfset this.cryptlib = createObject("component", application.factory.oUtils.getPath("security","cryptLib")).init() />
 		
-		<!--- User directories --->
-		<cfset this.userdirectories = structnew() />
-		<cfset this.userdirectoryorder = "" />
+		<!--- User directories: built aside and swapped in whole, so a request that reads the registry while it is being rebuilt sees the previous one and never a partial one --->
+		<cfif not structKeyExists(this, "userdirectories")>
+			<cfset this.userdirectories = structnew() />
+			<cfset this.userdirectoryorder = "" />
+		</cfif>
 		
 		<cfloop list="#application.factory.oUtils.getComponents('security')#" index="comp">
 			<cfset oUD = createobject("component",application.factory.oUtils.getPath("security",comp)) />
@@ -43,10 +47,12 @@
 			<!--- register concrete user directories only: skip the abstract bases (UserDirectory, MFAUserDirectory), which declare bAbstract. Skipping on the bAbstract attribute rather than a hardcoded base name means an abstract intermediate (MFAUserDirectory) is skipped too; the extends check is transitive, so FarcryUD still registers through it. --->
 			<cfif not (structKeyExists(udMeta,"bAbstract") and udMeta.bAbstract) and application.factory.oUtils.extends(application.factory.oUtils.getPath("security",comp),"farcry.core.packages.security.UserDirectory")>
 				<cfset ud = oUD.init() />
-				<cfset this.userdirectories[ud.key] = ud />
-				<cfset this.userdirectoryorder = listappend(this.userdirectoryorder,ud.key) />
+				<cfset stUserDirectories[ud.key] = ud />
+				<cfset lUserDirectoryOrder = listappend(lUserDirectoryOrder,ud.key) />
 			</cfif>
 		</cfloop>
+		<cfset this.userdirectories = stUserDirectories />
+		<cfset this.userdirectoryorder = lUserDirectoryOrder />
 		
 		<cfset this.cache.defaultroles = this.factory.role.getDefaultRoles() />
 	</cffunction>
@@ -92,6 +98,11 @@
 		<cfset var bRight = "">
 		<cfset var permissionToCheck = "">
 		
+		<!--- webtop access is not available to a session whose user directory does not hold it under the directory settings, however its roles were arrived at --->
+		<cfif not len(arguments.role) and arguments.permission eq "admin" and not len(arguments.object) and not len(arguments.type) and not len(arguments.webskin) and isLoggedIn() and not isUDWebtopEnabled(getCurrentUD())>
+			<cfreturn false />
+		</cfif>
+
 		<!--- If the role was left empty, use current user's roles --->
 		<cfif not len(arguments.role)>
 			<cfset arguments.role = getCurrentRoles() />
@@ -235,12 +246,20 @@
 	
 
 	<!--- User Directory functions --->
-	<cffunction name="getAllUD" access="public" output="false" returntype="string" hint="Returns a list of the user directories this application supports">
+	<cffunction name="getAllUD" access="public" output="false" returntype="string" hint="Returns a list of the user directories that can be offered for sign-in: those the directory settings permit and that report themselves ready">
+		<cfargument name="context" type="string" required="false" default="site" hint="site: directories that may sign in. webtop: only those that may also hold webtop access. login: whichever of those two the current login is headed for." />
 		<cfset var lUD = "" />
 		<cfset var thisUD = "" />
+		<cfset var bWebtop = false />
 		
+		<cfif arguments.context eq "login">
+			<cfset arguments.context = getLoginContext() />
+		</cfif>
+		<cfset bWebtop = (arguments.context eq "webtop") />
+
 		<cfloop list="#this.userdirectoryorder#" index="thisud">
-			<cfif this.userdirectories[thisud].isEnabled()>
+			<!--- the directory settings decide first; a directory they leave out is not asked whether it is ready --->
+			<cfif (bWebtop ? isUDWebtopEnabled(thisud) : isUDEnabled(thisud)) and this.userdirectories[thisud].isEnabled()>
 				<cfset lUD = listappend(lUD,thisud) />
 			</cfif>
 		</cfloop>
@@ -248,23 +267,186 @@
 		<cfreturn lUD />
 	</cffunction>
 	
-	<cffunction name="getDefaultUD" access="public" output="false" returntype="string" hint="Returns the default user directory for this application">
+	<cffunction name="getDefaultUD" access="public" output="false" returntype="string" hint="Returns the user directory whose login form is shown first. Empty when no directory is available for the login.">
+		<cfargument name="context" type="string" required="false" default="login" hint="site, webtop, or login (the default): whichever of those two the current login is headed for" />
+
 		<cfset var result = "" />
+		<cfset var configured = "" />
+		<cfset var bWebtop = false />
 		
-		<cfif structKeyExists(url, "ud") AND structKeyExists(this.userdirectories, "#url.ud#")>
+		<cfif arguments.context eq "login">
+			<cfset arguments.context = getLoginContext() />
+		</cfif>
+		<cfset bWebtop = (arguments.context eq "webtop") />
+
+		<!--- a directory named on the url or in config is used only when it is installed and the directory settings permit it for this login --->
+		<cfif structKeyExists(url, "ud") AND isDirectoryPermitted(url.ud, bWebtop)>
 			<cfset result = url.ud />
 		<cfelse>			
-			<cfif len(application.fapi.getConfig("security","defaultUserDirectory",""))>
-				<cfset result = application.fapi.getConfig("security","defaultUserDirectory") />
-			<cfelseif len(application.fapi.getConfig("general","defaultUserDirectory",""))>
-				<cfset result = application.fapi.getConfig("general","defaultUserDirectory") />
+			<cfset configured = application.fapi.getConfig("security","defaultUserDirectory","") />
+			<cfif not len(configured)>
+				<cfset configured = application.fapi.getConfig("general","defaultUserDirectory","") />
+			</cfif>
+
+			<cfif len(configured) and isDirectoryPermitted(configured, bWebtop)>
+				<cfset result = configured />
 			<cfelse>
-				<cfset result = listfirst(getAllUD()) />
+				<cfset result = listfirst(getAllUD(arguments.context)) />
 			</cfif>
 		</cfif>
 
 		<cfreturn result />
 		
+	</cffunction>
+
+	<cffunction name="isUDEnabled" access="public" output="false" returntype="boolean" hint="Returns true if the user directory may be used to sign in under the security.enabledUserDirectories setting. A blank setting permits every directory. This is the deployment's choice of directories; a directory's own isEnabled() still says whether it is ready to use." bDocument="true">
+		<cfargument name="ud" type="string" required="true" hint="The user directory key" />
+
+		<cfset var lEnabled = getDirectoryPolicyList("enabledUserDirectories") />
+
+		<cfreturn not len(lEnabled) or listFindNoCase(lEnabled, trim(arguments.ud)) gt 0 />
+	</cffunction>
+
+	<cffunction name="isUDWebtopEnabled" access="public" output="false" returntype="boolean" hint="Returns true if sessions from the user directory may hold webtop access: the directory is enabled for sign-in, and the security.webtopUserDirectories setting is blank or names it." bDocument="true">
+		<cfargument name="ud" type="string" required="true" hint="The user directory key" />
+
+		<cfset var lWebtop = "" />
+
+		<cfif not isUDEnabled(arguments.ud)>
+			<cfreturn false />
+		</cfif>
+
+		<cfset lWebtop = getDirectoryPolicyList("webtopUserDirectories") />
+
+		<cfreturn not len(lWebtop) or listFindNoCase(lWebtop, trim(arguments.ud)) gt 0 />
+	</cffunction>
+
+	<cffunction name="getLoginContext" access="public" output="false" returntype="string" hint="Returns webtop when a login is headed for the webtop, otherwise site. This is the return url test processLogin() uses to pick a login webskin; it decides what the login screen offers, nothing more.">
+		<cfargument name="loginReturnURL" type="string" required="false" hint="The return url to test. Defaults to the session's login return url." />
+
+		<cfif not structKeyExists(arguments, "loginReturnURL")>
+			<cfset arguments.loginReturnURL = "" />
+			<cfif structKeyExists(session, "loginReturnURL")>
+				<cfset arguments.loginReturnURL = session.loginReturnURL />
+			</cfif>
+		</cfif>
+
+		<!--- a login with no return url goes to the webtop --->
+		<cfif not len(arguments.loginReturnURL) or findNoCase(application.url.webtop, arguments.loginReturnURL)>
+			<cfreturn "webtop" />
+		</cfif>
+
+		<cfreturn "site" />
+	</cffunction>
+
+	<cffunction name="isDirectoryPermitted" access="private" output="false" returntype="boolean" hint="True when the user directory is installed and the directory settings permit it for a site or webtop login">
+		<cfargument name="ud" type="string" required="true" />
+		<cfargument name="bWebtop" type="boolean" required="true" />
+
+		<cfif not structKeyExists(this.userdirectories, arguments.ud)>
+			<cfreturn false />
+		</cfif>
+
+		<cfreturn arguments.bWebtop ? isUDWebtopEnabled(arguments.ud) : isUDEnabled(arguments.ud) />
+	</cffunction>
+
+	<cffunction name="getDirectoryPolicyList" access="private" output="false" returntype="string" hint="Returns a directory setting (security.enabledUserDirectories or security.webtopUserDirectories) as a clean list of keys. An empty list means the setting restricts nothing.">
+		<cfargument name="setting" type="string" required="true" hint="The security config property to read" />
+
+		<cfset var raw = application.fapi.getConfig("security", arguments.setting, "") />
+		<cfset var result = "" />
+		<cfset var key = "" />
+
+		<cfif isArray(raw)>
+			<cfset raw = arrayToList(raw) />
+		</cfif>
+		<cfif not isSimpleValue(raw)>
+			<!--- a value that cannot be read as a list permits nothing --->
+			<cfreturn "?" />
+		</cfif>
+		<cfif not len(raw)>
+			<cfreturn "" />
+		</cfif>
+
+		<cfloop list="#raw#" index="key">
+			<cfset key = trim(key) />
+			<cfif len(key) and not listFindNoCase(result, key)>
+				<cfset result = listAppend(result, key) />
+			</cfif>
+		</cfloop>
+
+		<cfreturn result />
+	</cffunction>
+
+	<cffunction name="removeWebtopRoles" access="public" output="false" returntype="string" hint="Returns the roles given, without any that grant the admin permission (webtop access)">
+		<cfargument name="roles" type="string" required="true" hint="List of role objectids" />
+
+		<cfset var result = "" />
+		<cfset var thisrole = "" />
+
+		<cfloop list="#arguments.roles#" index="thisrole">
+			<cfif not checkPermission(permission="admin", role=thisrole)>
+				<cfset result = listAppend(result, thisrole) />
+			</cfif>
+		</cfloop>
+
+		<cfreturn result />
+	</cffunction>
+
+	<cffunction name="showDirectoryNotEnabled" access="public" output="true" returntype="void" hint="For a webskin that belongs to a user directory which is not enabled for sign-in: responds as page not found, and keeps that response out of the webskin and page caches. The webskin exits after calling it.">
+		<cfset var i = 0 />
+
+		<cfif structKeyExists(request, "aAncestorWebskins")>
+			<cfloop from="1" to="#arrayLen(request.aAncestorWebskins)#" index="i">
+				<cfset request.aAncestorWebskins[i].okToCache = 0 />
+			</cfloop>
+		</cfif>
+
+		<cfset application.fc.lib.error.showErrorPage("404 Page missing", application.fc.lib.error.create404Error()) />
+	</cffunction>
+
+	<cffunction name="checkDirectoryPolicy" access="public" output="false" returntype="void" hint="Writes a log event when a directory setting names a user directory that is not installed, or leaves no directory able to hold webtop access. It only logs: it changes nothing and cannot stop the application starting.">
+		<cfset var setting = "" />
+		<cfset var lKeys = "" />
+		<cfset var lUnknown = "" />
+		<cfset var key = "" />
+		<cfset var bWebtopPossible = false />
+
+		<cftry>
+			<cfloop list="enabledUserDirectories,webtopUserDirectories" index="setting">
+				<cfset lKeys = getDirectoryPolicyList(setting) />
+				<cfset lUnknown = "" />
+
+				<cfloop list="#lKeys#" index="key">
+					<cfif not structKeyExists(this.userdirectories, key)>
+						<cfset lUnknown = listAppend(lUnknown, key) />
+					</cfif>
+				</cfloop>
+
+				<cfif len(lUnknown)>
+					<!--- every key unknown means the setting matches nothing at all --->
+					<cfset application.fapi.logEvent(category="security", level=(listLen(lUnknown) eq listLen(lKeys) ? "error" : "warning"), message="a user directory setting names a directory that is not installed", stFields={ event="directoryPolicyInvalid", setting=setting, keys=lUnknown }) />
+				</cfif>
+			</cfloop>
+
+			<cfloop collection="#this.userdirectories#" item="key">
+				<cfif isUDWebtopEnabled(key)>
+					<cfset bWebtopPossible = true />
+					<cfbreak />
+				</cfif>
+			</cfloop>
+			<cfif not bWebtopPossible and not structIsEmpty(this.userdirectories)>
+				<cfset application.fapi.logEvent(category="security", level="error", message="the user directory settings leave no installed directory able to hold webtop access", stFields={ event="directoryPolicyInvalid", setting="webtopUserDirectories", keys=getDirectoryPolicyList("webtopUserDirectories") }) />
+			</cfif>
+
+			<cfcatch type="any">
+				<!--- a diagnostic only: record the problem if that is possible and carry on --->
+				<cftry>
+					<cfset application.fc.lib.error.logData(application.fc.lib.error.normalizeError(cfcatch)) />
+					<cfcatch type="any"></cfcatch>
+				</cftry>
+			</cfcatch>
+		</cftry>
 	</cffunction>
 	
 	<cffunction name="getGroupUsers" access="public" returntype="array" description="Returns an array of the members of the specified groups" output="false" bDocument="true">
@@ -310,6 +492,7 @@
 
 		<!--- Attempt to Authenticate the current form post if one has been submitted. --->
 		<cfset var stResult = authenticate() />
+		<cfset var bLoginUnavailable = false />
 		
 		<!--- Setup Default return structure --->
 		<cfparam name="stResult.authenticated" default="false" /><!--- Did the user successfully login --->
@@ -322,7 +505,7 @@
 		</cfif>
 
 		<!--- WHICH USERDIRECTORY SHOULD WE BE RENDERING THE FORM FOR --->
-		<cfset stResult.ud = getDefaultUD() />
+		<cfset stResult.ud = getDefaultUD(getLoginContext(stResult.loginReturnURL)) />
 		
 		<!--- Allow for custom message --->
 		<cfif structKeyExists(session.fc, "loginMessage") AND len(session.fc.loginMessage) AND NOT len(stResult.message)>
@@ -335,8 +518,12 @@
 			<!--- mfa interstitial: render the owning directory's challenge / enrolment form instead of the login form --->
 			<cfset stResult.ud = session.fc.mfaPending.ud />
 			<cfset stResult.loginTypename = this.userdirectories[session.fc.mfaPending.ud].getMFAForm(userid=session.fc.mfaPending.userid) />
-		<cfelse>
+		<cfelseif len(stResult.ud)>
 			<cfset stResult.loginTypename = application.security.getLoginForm(stResult.ud) />
+		<cfelse>
+			<!--- no user directory is available for this login: a notice is shown in place of a login form --->
+			<cfset stResult.loginTypename = "farLogin" />
+			<cfset bLoginUnavailable = true />
 		</cfif>
 		<cfset stResult.loginWebskin = "displayLogin" /><!--- Default login webskin to displayLogin --->
 		
@@ -352,6 +539,15 @@
 			</cfif>
 		</cfif>	
 		
+		<cfif bLoginUnavailable>
+			<cfif checkPermission(type="farLogin", webskin="displayLoginUnavailable")>
+				<cfset stResult.loginWebskin = "displayLoginUnavailable" />
+			<cfelseif not len(stResult.message)>
+				<!--- the notice webskin is not permitted to this visitor, so the login form's own message says it --->
+				<cfset stResult.message = "Sign-in is not available at the moment. Please contact your administrator." />
+			</cfif>
+		</cfif>
+
 		<!--- IF WE ARE NOT AUTHENTICATED --->
 		<cfif not stResult.authenticated>
 
@@ -395,8 +591,8 @@
 
 		<!--- mfa interstitial: a pending second factor owns the login flow until verified, cancelled or expired --->
 		<cfif structKeyExists(session, "fc") and structKeyExists(session.fc, "mfaPending")>
-			<cfif structKeyExists(url, "mfacancel")>
-				<!--- user chose to start over with fresh credentials --->
+			<cfif structKeyExists(url, "mfacancel") or not isUDEnabled(session.fc.mfaPending.ud)>
+				<!--- user chose to start over with fresh credentials, or the pending directory is no longer enabled for sign-in --->
 				<cfset structDelete(session.fc, "mfaPending") />
 			<cfelseif dateCompare(now(), session.fc.mfaPending.expires) gte 0>
 				<cfset structDelete(session.fc, "mfaPending") />
@@ -456,12 +652,24 @@
 		</cfif>
 
 		<cfloop list="#udlist#" index="ud">
+			<!--- a directory that is not enabled for sign-in is not asked to authenticate --->
+			<cfif not isUDEnabled(ud)>
+				<cfcontinue />
+			</cfif>
+
 			<!--- Authenticate user --->
 			<cfset stResult = this.userdirectories[ud].authenticate(argumentCollection="#arguments#") />
 			
 			<cfif structkeyexists(stResult,"authenticated")>
 				<!--- This allows your userdirectory check multiple user directories and pass back the successfull one. --->
 				<cfparam name="stResult.UD" default="#ud#" />
+
+				<!--- a directory may answer for another one: that directory has to be enabled for sign-in as well --->
+				<cfif stResult.authenticated and not isUDEnabled(stResult.UD)>
+					<cfset stResult.authenticated = false />
+					<cfset stResult.message = "This sign-in method is not available." />
+					<cfset stResult.reason = "directoryNotEnabled" />
+				</cfif>
 				
 				<cfif not stResult.authenticated>
 					<farcry:logevent type="security" event="loginfailed" userid="#stResult.userid#_#stResult.UD#" notes="#stResult.message#" />
@@ -510,6 +718,14 @@
 		<cfset var i = 0 />
 		<cfset var oProfile = createObject("component", application.stcoapi["dmProfile"].packagePath) />
 		<cfset var stDefaultProfile = structnew() />
+		<cfset var roles = "" />
+
+		<!--- a user directory that is not enabled for sign-in cannot establish a session --->
+		<cfif not isUDEnabled(arguments.ud)>
+			<cfset logSecurityEvent(event="loginRefused", level="warning", message="login refused", userid="#arguments.userid#_#arguments.ud#", stFields={ reason="directoryNotEnabled" }) />
+			<farcry:logevent type="security" event="loginRefused" userid="#arguments.userid#_#arguments.ud#" notes="directoryNotEnabled" />
+			<cfthrow type="security.directoryNotEnabled" message="This user directory is not enabled for sign-in." />
+		</cfif>
 
 		<!--- Get user groups and convert them to Farcry roles --->
 		<cfset aUserGroups = this.userdirectories[arguments.ud].getUserGroups(arguments.userid) />
@@ -517,9 +733,15 @@
 			<cfset groups = listappend(groups,"#aUserGroups[i]#_#arguments.ud#") />
 		</cfloop>
 		
+		<cfset roles = this.factory.role.groupsToRoles(groups) />
+		<cfif not isUDWebtopEnabled(arguments.ud)>
+			<!--- this directory does not hold webtop access here: the session keeps its other roles, without the ones that grant it --->
+			<cfset roles = removeWebtopRoles(roles) />
+		</cfif>
+
 		<!--- New structure --->
 		<cfset session.security.userid = "#arguments.userid#_#arguments.ud#" />
-		<cfset session.security.roles = this.factory.role.groupsToRoles(groups) />
+		<cfset session.security.roles = roles />
 		
 		<!--- Get users profile --->
 		<cfset session.dmProfile = oProfile.getProfile(userName=arguments.userid,ud=arguments.ud) />

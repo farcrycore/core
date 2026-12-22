@@ -11,6 +11,12 @@
 <cfimport taglib="/farcry/core/tags/security" prefix="sec" />
 <cfimport taglib="/farcry/core/tags/webskin/" prefix="skin" />
 
+<!--- not available while the FarCry User Directory is not enabled for sign-in --->
+<cfif structKeyExists(application.security, "isUDEnabled") and not application.security.isUDEnabled("CLIENTUD")>
+	<cfset application.security.showDirectoryNotEnabled() />
+	<cfexit method="exittemplate">
+</cfif>
+
 
 <cfset errormsg = "">
 
@@ -86,7 +92,7 @@
 
 		<p class="help-inline">
 			<skin:buildLink href="#application.url.webtoplogin#" rbkey="coapi.farLogin.login.login">Login</skin:buildLink>
-			<sec:CheckPermission webskinpermission="forgotUserID" type="farUser">
+			<sec:CheckPermission webskinpermission="forgotPassword" type="farUser">
 				&middot;
 				<skin:buildLink type="farUser" view="forgotPassword" rbkey="coapi.farLogin.login.forgotpassword">Forgot Password</skin:buildLink>
 			</sec:CheckPermission>
