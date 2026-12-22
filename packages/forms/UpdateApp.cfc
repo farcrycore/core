@@ -46,7 +46,7 @@
 	
 	<cffunction name="processReinit" access="public" returntype="boolean" description="Reinitializes the entire application" output="false">
 		
-		<cfset application.binit = false />
+		<cfset application.bInit = false />
 		
 		<cflocation url="#cgi.script_name#?#cgi.query_string#" addtoken="false" />
 		
