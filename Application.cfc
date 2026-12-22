@@ -695,6 +695,7 @@
 		BEGIN: Application Initialise 
 		----------------------------------------->
 		<cfset var oError = "" />
+		<cfset var bUpdateApp = false />
 
 		<cfparam name="url.updateapp" default="" />
 		
@@ -707,7 +708,7 @@
 		</cfif>
 		
 		<!--- determine if user has permission to perform updateapp; blocks potential denial of service attack --->
-		<cfif len(url.updateapp)>
+		<cfif isSimpleValue(url.updateapp) AND len(url.updateapp)>
 			<cfif url.updateapp EQ application.updateappKey>
 				<!--- CAN FORCE AND UPDATE IF THE USER KNOWS THE updateappKey --->
 				<cfset url.updateapp = true>
@@ -728,10 +729,13 @@
 			<cfset url.updateapp = true>
 		</cfif>
 		
+		<!--- keep the resolved updateapp flag; url.updateapp is also switched on below for any application start --->
+		<cfset bUpdateApp = (isBoolean(url.updateapp) AND url.updateapp) />
+
 		<!--- force application start sequence to be single threaded --->
-		<cfif (NOT structkeyexists(application, "bInit") OR NOT application.binit) OR url.updateapp>
+		<cfif (NOT structkeyexists(application, "bInit") OR NOT application.bInit) OR url.updateapp>
 			<cflock name="#application.applicationName#_init" type="exclusive" timeout="3" throwontimeout="true">
-				<cfif (NOT structkeyexists(application, "bInit") OR NOT application.binit) OR url.updateapp>
+				<cfif (NOT structkeyexists(application, "bInit") OR NOT application.bInit) OR url.updateapp>
 
 					<!--- set binit to false to block users accessing on restart --->
 					<cfset application.bInit =  false />
@@ -739,7 +743,7 @@
 					<cfset OnApplicationStart() />
 					
 					<!--- If the updateall flag was on, we also need to deploy default schema updates --->
-					<cfif structkeyexists(url,"updateall")>
+					<cfif structkeyexists(url,"updateall") AND bUpdateApp>
 						<cfset application.fc.lib.db.deployDefaultChanges() />
 						<cfset application.fapi.getContentType(typename="fixRefObjects").fixReferences()>
 					</cfif>
