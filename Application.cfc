@@ -678,7 +678,7 @@
 		<!--- framework diagnostic: application shutdown, best effort since the scope is tearing down --->
 		<cftry>
 			<cfif structKeyExists(arguments.ApplicationScope, "fc") and structKeyExists(arguments.ApplicationScope.fc, "lib") and structKeyExists(arguments.ApplicationScope.fc.lib, "logger")>
-				<cfset arguments.ApplicationScope.fc.lib.logger.logEvent("app", "information", "FarCry Core application ended", { applicationName = (structKeyExists(arguments.ApplicationScope, "applicationname") ? arguments.ApplicationScope.applicationname : "") }) />
+				<cfset arguments.ApplicationScope.fc.lib.logger.logEvent("app", "information", "FarCry Core application ended", { applicationName = (structKeyExists(arguments.ApplicationScope, "applicationName") ? arguments.ApplicationScope.applicationName : "") }) />
 			</cfif>
 			<cfcatch type="any"></cfcatch>
 		</cftry>
@@ -687,7 +687,7 @@
 	</cffunction>
 
 
-	<cffunction name="OnError" access="public" returntype="void" output="true" hint="Fires when an exception occures that is not caught by a try/catch.">
+	<cffunction name="OnError" access="public" returntype="void" output="true" hint="Fires when an exception occurs that is not caught by a try/catch.">
 		<cfargument name="Exception" type="any" required="true" />
 		<cfargument name="EventName" type="string" required="false" default="" />
 		
@@ -769,7 +769,7 @@
 				<cfif isBoolean(url.updateapp) AND ((isDefined("session.fc.mode.bAdmin") and session.fc.mode.bAdmin) OR (isDefined("session.dmSec.Authentication.bAdmin") and session.dmSec.Authentication.bAdmin))>
 					<!--- ADMINISTRATORS CAN ALWAYS UPDATE APP WITH 1 --->
 				<cfelse>
-					<!--- Not an adminstrator and didnt know the updateappkey --->
+					<!--- Not an administrator and did not know the updateappkey --->
 					<cfset url.updateapp = false>
 				</cfif>			
 			</cfif>
