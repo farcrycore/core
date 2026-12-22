@@ -982,14 +982,8 @@
 		<!--- environment configuration --->
 		<cfparam name="this.bUseEnv" default="false" />
 
-		<!--- Option to archive --->
-		<cfparam name="this.bUseMediaArchive" default="false" />
-		
-		<!--- updateapp key used to updateapp without administrator privilages. Set to your own string in the farcryConstructor --->
+		<!--- updateapp key used to updateapp without administrator privileges. Set to your own string in the farcryConstructor --->
 		<cfparam name="this.updateappKey" default="#createUUID()#" />
-		
-		<!--- Used to identify subsites that are available to this application --->
-		<cfparam name="this.subsites" default="#structNew()#" />
 		
 		<cfset application.projectDirectoryName = this.projectDirectoryName />
 		
@@ -1088,7 +1082,6 @@
 		 ---------------------------------------->
 		<cfset application.fc = structNew() /><!--- FarCry Namespace in the application scope --->
 		<cfset application.fc.factory = structNew() /><!--- Struct to contain any factory classes that can be used by the application --->
-		<cfset application.fc.subsites = this.subsites /><!--- Struct to contain any subsites that may be included with the application --->
 		<cfset application.fc.utils = createObject("component", "farcry.core.packages.farcry.utils").init() /><!--- FarCry Utility Functions --->
 		<cfset application.fc.serverTimezone = createObject("java","java.util.TimeZone").getDefault().ID />
 		<cfset application.fc.container = createObject("component", "farcry.core.packages.rules.container").init() />
@@ -1141,12 +1134,6 @@
 		<cfset application.bUseDeviceDetection = this.bUseDeviceDetection />
 		<cfset application.bUseMobileWebskins = this.bUseMobileWebskins />
 		<cfset application.bUseTabletWebskins = this.bUseTabletWebskins />
-
-
-		<!------------------------------------------ 
-		USE MEDIA ARCHIVE?
-		 ------------------------------------------>
-		<cfset application.bUseMediaArchive = this.bUseMediaArchive />
 
 
 		<!------------------------------------------ 
